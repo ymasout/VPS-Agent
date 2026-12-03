@@ -1,0 +1,49 @@
+# 可选服务：conversation-adapter
+#
+# 控制平面的 compose.production.yaml 只负责五个核心服务，这个文件单独管理模型
+# 网关，避免把适配器塞进 digest-pinned 的发布流程。它加入控制平面的默认网络，
+# 因此 api 容器可以直接用 http://conversation-adapter:8080 访问它。
+#
+# 启动：
+#   docker compose --env-file deploy/.env.production -f deploy/compose.adapter.yaml up -d --build
+# 网络名默认取 Compose 项目名 vps-agent-console 的默认网络；如果改过项目名，用
+# CONTROL_PLANE_NETWORK 覆盖。
+
+name: vps-agent-conversation-adapter
+
+services:
+  conversation-adapter:
+    build:
+      context: ..
+      dockerfile: apps/conversation-adapter/Dockerfile
+      args:
+        CONTROL_PLANE_VERSION: ${CONTROL_PLANE_VERSION:-unset}
+        CONTROL_PLANE_COMMIT_SHA: ${CONTROL_PLANE_COMMIT_SHA:-unknown-build}
+        CONTROL_PLANE_BUILD_TIME: ${CONTROL_PLANE_BUILD_TIME:-unknown-build-time}
+    image: vps-agent-conversation-adapter:${CONTROL_PLANE_COMMIT_SHA:-local}
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ADAPTER_TOKEN: ${CONVERSATION_API_KEY:-}
+      ADAPTER_REQUIRE_AUTH: ${ADAPTER_REQUIRE_AUTH:-true}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-https://api.deepseek.com}
+      MODEL_NAME: ${MODEL_NAME:-deepseek-chat}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-45}
+      MODEL_MAX_OUTPUT_TOKENS: ${MODEL_MAX_OUTPUT_TOKENS:-3072}
+      MAX_CONTEXT_BYTES: ${ADAPTER_MAX_CONTEXT_BYTES:-262144}
+    expose:
+      - "8080"
+    networks:
+      - control-plane
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    mem_limit: 256m
+
+networks:
+  control-plane:
+    external: true
+    name: ${CONTROL_PLANE_NETWORK:-vps-agent-console_default}
