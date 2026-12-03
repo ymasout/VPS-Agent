@@ -9,6 +9,17 @@ export function isSameOrigin(origin: string | null, host: string | null, protoco
   }
 }
 
+/**
+ * Browsers omit the Origin header on same-origin GET/HEAD requests; it is only sent
+ * for non-GET methods or cross-origin CORS requests. Treating a missing Origin as a
+ * cross-site request therefore rejects every real read-only poll. Read-only handlers
+ * use this guard: absence is accepted, an explicitly different Origin is still refused.
+ */
+export function isSafeRequestOrigin(origin: string | null, host: string | null, protocol: string | null) {
+  if (!origin) return true;
+  return isSameOrigin(origin, host, protocol);
+}
+
 export function validAgentName(value: unknown): value is string {
   return typeof value === "string" && value.trim().length >= 1 && value.trim().length <= 255 && !/[\r\n]/.test(value);
 }

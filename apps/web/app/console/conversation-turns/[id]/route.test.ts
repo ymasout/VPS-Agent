@@ -39,6 +39,25 @@ describe("conversation turn polling route", () => {
     expect(internalFetch).not.toHaveBeenCalled();
   });
 
+  it("forwards a browser poll that omits the Origin header", async () => {
+    const internalFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: "turn-1", status: "completed" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", internalFetch);
+
+    const response = await GET(new Request("https://ops.example.com", {
+      headers: { host: "ops.example.com" },
+    }), {
+      params: Promise.resolve({ id: "turn-1" }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(internalFetch).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/conversation-turns/turn-1",
+      { cache: "no-store" },
+    );
+  });
+
   it("rejects cross-origin polling without calling the control plane", async () => {
     const internalFetch = vi.fn();
     vi.stubGlobal("fetch", internalFetch);

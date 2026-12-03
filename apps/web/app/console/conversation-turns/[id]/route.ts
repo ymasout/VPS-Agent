@@ -1,11 +1,11 @@
-import { isSameOrigin } from "../../../../lib/registration";
+import { isSafeRequestOrigin } from "../../../../lib/registration";
 import { NextResponse } from "next/server";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const protocol =
     request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
-  if (!isSameOrigin(request.headers.get("origin"), host, protocol)) {
+  if (!isSafeRequestOrigin(request.headers.get("origin"), host, protocol)) {
     return NextResponse.json({ detail: "invalid request origin" }, { status: 403 });
   }
   const { id } = await params;

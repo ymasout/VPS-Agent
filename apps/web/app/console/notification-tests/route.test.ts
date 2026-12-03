@@ -98,4 +98,23 @@ describe("notification test proxy", () => {
       { headers: { "x-admin-token": "managed-secret" }, cache: "no-store" },
     );
   });
+
+  it("polls without an Origin header, as browsers do for same-origin GET", async () => {
+    vi.stubEnv("ADMIN_API_TOKEN", "managed-secret");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id, status: "succeeded" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new NextRequest(`https://ops.example.com/console/notification-tests/${id}`, {
+      headers: { host: "ops.example.com" },
+    });
+
+    const response = await GET(request, { params: Promise.resolve({ id }) });
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://localhost:8000/api/v1/notification-tests/${id}`,
+      { headers: { "x-admin-token": "managed-secret" }, cache: "no-store" },
+    );
+  });
 });
