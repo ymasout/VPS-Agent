@@ -42,6 +42,31 @@
 | `MODEL_MAX_OUTPUT_TOKENS` | 3072 | 单次输出上限 |
 | `MAX_CONTEXT_BYTES` | 262144 | 单次请求正文上限（应为 `CONVERSATION_MAX_CONTEXT_BYTES` 的两倍内） |
 
+## 部署
+
+适配器不参与控制平面那五个 digest-pinned 服务的发布流程，用独立 compose 文件管理，
+加入控制平面的默认网络：
+
+```bash
+cd /opt/vps-agent/deployments/<commit>/deploy
+docker compose --env-file .env.production -f compose.adapter.yaml up -d --build
+```
+
+然后把控制平面的 `.env.production` 改成：
+
+```dotenv
+CONVERSATION_PROVIDER=http_json
+CONVERSATION_API_URL=http://conversation-adapter:8080/answer
+DIAGNOSTIC_PROVIDER=http_json
+DIAGNOSTIC_API_URL=http://conversation-adapter:8080/diagnose
+DIAGNOSTIC_API_KEY=<与 CONVERSATION_API_KEY 相同>
+MODEL_API_KEY=<厂商密钥>
+CONVERSATION_TIMEOUT_SECONDS=60
+DIAGNOSTIC_TIMEOUT_SECONDS=60
+```
+
+再 `docker compose --env-file .env.production -f compose.production.yaml up -d --no-deps api` 让控制平面读到新配置。
+
 ## 本地验证
 
 ```bash
